@@ -16,6 +16,7 @@ from homeassistant.helpers import device_registry as dr, service
 from .api import VolvoApiError
 from .const import DOMAIN
 from .coordinator import VolvoConfigEntry, schedule_post_command_refresh
+from .reminders_logic import ReminderError
 from .schedule_logic import REPEATS, ScheduleError
 
 SERVICE_EXECUTE_COMMAND = "execute_command"
@@ -44,6 +45,19 @@ SCHEDULE_SCHEMA = vol.Schema(
         vol.Optional("auto_lead", default=False): bool,
     }
 )
+ADD_REMINDER_SCHEMA = vol.Schema(
+    {
+        **_TARGET,
+        vol.Required("title"): str,
+        vol.Optional("due_date"): str,
+        vol.Optional("due_km"): vol.Coerce(float),
+        vol.Optional("yearly", default=False): bool,
+        vol.Optional("interval_km"): vol.Coerce(float),
+        vol.Optional("lead_days", default=14): vol.Coerce(int),
+        vol.Optional("lead_km", default=500): vol.Coerce(int),
+    }
+)
+REMINDER_ID_SCHEMA = vol.Schema({**_TARGET, vol.Required("reminder_id"): str})
 CANCEL_SCHEMA = vol.Schema({**_TARGET, vol.Optional("job_id"): str})
 
 
@@ -68,6 +82,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
     hass.services.async_register(
         DOMAIN, SERVICE_CANCEL_SCHEDULE, _cancel, schema=CANCEL_SCHEMA
     )
+    hass.services.async_register(
+        DOMAIN, "add_reminder", _add_reminder, schema=ADD_REMINDER_SCHEMA, supports_response=SupportsResponse.OPTIONAL
+    )
+    hass.services.async_register(DOMAIN, "remove_reminder", _remove_reminder, schema=REMINDER_ID_SCHEMA)
+    hass.services.async_register(DOMAIN, "complete_reminder", _complete_reminder, schema=REMINDER_ID_SCHEMA)
 
 
 def _get_entry(call: ServiceCall) -> VolvoConfigEntry:
@@ -159,3 +178,30 @@ async def _cancel(call: ServiceCall) -> None:
     """Cancel one scheduled action, or all of them."""
     entry = _get_entry(call)
     await entry.runtime_data.scheduler.async_cancel(call.data.get("job_id"))
+
+
+async def _add_reminder(call: ServiceCall) -> dict[str, Any]:
+    """Add a date- or kilometre-based reminder."""
+    entry = _get_entry(call)
+    data = {k: v for k, v in call.data.items() if k not in ("entry", "device_id", "title")}
+    try:
+        rem = await entry.runtime_data.reminders.async_add(call.data["title"], **data)
+    except ReminderError as ex:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="invalid_reminder", translation_placeholders={"message": str(ex)}
+        ) from ex
+    return rem.as_dict()
+
+
+async def _remove_reminder(call: ServiceCall) -> None:
+    """Delete a reminder."""
+    entry = _get_entry(call)
+    if not await entry.runtime_data.reminders.async_remove(call.data["reminder_id"]):
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="reminder_not_found")
+
+
+async def _complete_reminder(call: ServiceCall) -> None:
+    """Mark a reminder as done (repeating ones move to the next due date)."""
+    entry = _get_entry(call)
+    if not await entry.runtime_data.reminders.async_complete(call.data["reminder_id"]):
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="reminder_not_found")

@@ -203,6 +203,10 @@ async def async_setup_entry(
                 entities.append(VolvoBinarySensor(coordinator, description))
         if any(f in coordinator.data for f in _SERVICE_FIELDS):
             entities.append(VolvoServiceSoonSensor(coordinator, _SERVICE_DESCRIPTION))
+    from .charge import VolvoSmartChargeSensor  # noqa: PLC0415 - avoids an import cycle
+
+    if "batteryChargeLevel" in {k for c in entry.runtime_data.interval_coordinators for k in c.data}:
+        entities.append(VolvoSmartChargeSensor(entry))
     async_add_entities(entities)
 
 

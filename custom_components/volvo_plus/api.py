@@ -245,6 +245,7 @@ class VolvoApi:
         counter: RequestCounter | None = None,
     ) -> None:
         """Initialize the client."""
+        self.command_listeners: list = []  # called with (command, ok) after every command
         self._session = session
         self._token_getter = token_getter
         self.api_key = api_key
@@ -363,6 +364,17 @@ class VolvoApi:
         self, command: str, data: dict[str, Any] | None = None
     ) -> CommandResult:
         """Execute a command such as `lock` or `climatization-start`."""
+        result = await self._execute_command(command, data)
+        for listener in list(self.command_listeners):
+            try:
+                listener(command, result.ok)
+            except Exception:  # noqa: BLE001 - listeners must never break a command
+                _LOGGER.exception("Command listener failed")
+        return result
+
+    async def _execute_command(
+        self, command: str, data: dict[str, Any] | None = None
+    ) -> CommandResult:
         try:
             body = await self._post(CONNECTED_ENDPOINT, f"commands/{command}", data)
         except VolvoApiError as ex:

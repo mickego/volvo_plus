@@ -76,7 +76,14 @@
           "max_temp_climatization": "Auto heater: do not start if it is warmer than (°C, empty = always)",
           "max_temp_engine": "Auto car start: do not start if it is warmer than (°C, empty = always)",
           "lead_table_climatization": "Auto heater: lead time per temperature (°C:minutes, e.g. -10:40, 0:25, 10:15)",
-          "lead_table_engine": "Auto car start: lead time per temperature (°C:minutes, e.g. -10:40, 0:25, 10:15)"
+          "lead_table_engine": "Auto car start: lead time per temperature (°C:minutes, e.g. -10:40, 0:25, 10:15)",
+          "price_entity": "Electricity price sensor for smart charging (Nordpool/Tibber)",
+          "charge_ready_time": "Smart charging: ready by (HH:MM)",
+          "charger_kw": "Charger power (kW)",
+          "energy_price": "Electricity price for cost statistics (per kWh)",
+          "fuel_price": "Fuel price for cost statistics (per litre)",
+          "heater_kw": "Parking heater power (kW, for cost estimate)",
+          "heater_minutes": "Typical heater run time (min)"
         },
         "data_description": {
           "active_interval": "Used for engine, statistics, battery and fuel when adaptive polling is on."
@@ -85,7 +92,8 @@
     },
     "error": {
       "budget_exceeded": "These intervals would use too many of Volvo's daily requests. Increase one or more intervals.",
-      "invalid_lead_table": "Invalid lead-time table. Use temperature:minutes pairs separated by commas, e.g. -10:40, 0:25, 10:15 (1-120 minutes)."
+      "invalid_lead_table": "Invalid lead-time table. Use temperature:minutes pairs separated by commas, e.g. -10:40, 0:25, 10:15 (1-120 minutes).",
+      "invalid_time": "Invalid time. Use HH:MM, e.g. 07:00."
     }
   },
   "application_credentials": {
@@ -233,6 +241,9 @@
       },
       "next_scheduled_action": {
         "name": "Next scheduled action"
+      },
+      "next_reminder": {
+        "name": "Next reminder"
       }
     },
     "binary_sensor": {
@@ -271,6 +282,9 @@
       },
       "service_due_soon": {
         "name": "Service due soon"
+      },
+      "smart_charge_now": {
+        "name": "Smart charging: charge now"
       },
       "any_door_open": {
         "name": "Any door open"
@@ -445,6 +459,12 @@
     "invalid_schedule": {
       "message": "Invalid schedule: {message}"
     },
+    "invalid_reminder": {
+      "message": "Invalid reminder: {message}"
+    },
+    "reminder_not_found": {
+      "message": "Reminder not found."
+    },
     "entry_required": {
       "message": "Several Volvo cars are set up. Choose which one with entry or device_id."
     },
@@ -528,6 +548,60 @@
         "job_id": {
           "name": "Job ID",
           "description": "The id of the scheduled action. Leave empty to cancel all."
+        }
+      }
+    },
+    "add_reminder": {
+      "name": "Add reminder",
+      "description": "Adds a date- or kilometre-based reminder (inspection, tyre change, service ...).",
+      "fields": {
+        "title": {
+          "name": "Title",
+          "description": "What to be reminded of."
+        },
+        "due_date": {
+          "name": "Due date",
+          "description": "Use this or the odometer value."
+        },
+        "due_km": {
+          "name": "Odometer due",
+          "description": "Odometer reading (km) when it is due. Use this or a date."
+        },
+        "yearly": {
+          "name": "Repeat yearly",
+          "description": "Date reminders only."
+        },
+        "interval_km": {
+          "name": "Repeat every (km)",
+          "description": "Odometer reminders only, e.g. 15000 for service."
+        },
+        "lead_days": {
+          "name": "Warn days before",
+          "description": "Days before the date to warn."
+        },
+        "lead_km": {
+          "name": "Warn km before",
+          "description": "Kilometres before the target to warn."
+        }
+      }
+    },
+    "remove_reminder": {
+      "name": "Remove reminder",
+      "description": "Deletes a reminder.",
+      "fields": {
+        "reminder_id": {
+          "name": "Reminder ID",
+          "description": "Shown in the attributes of the Next reminder sensor."
+        }
+      }
+    },
+    "complete_reminder": {
+      "name": "Complete reminder",
+      "description": "Marks a reminder done. Repeating reminders move to the next due date.",
+      "fields": {
+        "reminder_id": {
+          "name": "Reminder ID",
+          "description": "Shown in the attributes of the Next reminder sensor."
         }
       }
     },

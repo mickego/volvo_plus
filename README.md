@@ -79,6 +79,58 @@ Egen kombination: `type: custom:volvo-plus-card` med `sections: [pills, hero, co
 
 **Enkelt kort för surfplatta/TV:** `volvo-plus-simple-card` med stor bil, batteri, lås/lås upp, värmare på/av och blinka.
 
+## Resejournal, statistik, karta, påminnelser och smart laddning (v0.8)
+
+Nya kort (alla finns även i sidopanelen): **Resejournal**, **Statistik**, **Karta & parkeringar**, **Påminnelser**, **Smart laddning** och en kompakt **Widget**. Kortnamn: `volvo-plus-trips-card`, `-stats-card`, `-map-card`, `-reminders-card`, `-charge-card`, `-widget-card`.
+
+- **Resejournal:** resor upptäcks när mätarställningen ökar. Varje resa får sträcka, tid, snittfart, förbrukning (kWh/100 km eller l/100 km från batteri-/tanknivå) och kostnad per mil. Upplösningen är hämtningsintervallet (standard ca 15 min för mätarställning; när motorn stängs av hämtas den direkt). Lagras i 500 resor.
+- **Statistik:** månadstotaler (km, förbrukning, kostnad) och **värmarkostnad** (uppskattad: effekt × tid × antal startade värmarkörningar). Ange elpris, bensinpris, värmareffekt och typisk värmartid under *Konfigurera*.
+- **Karta & parkeringar:** senaste parkeringsplatser plus bilens position på OpenStreetMap (webbläsaren hämtar kartrutor därifrån).
+- **Påminnelser:** besiktning, däckbyte (snabbval för sommar-/vinterdäck), service, bromsar m.m. – på datum (återkommande årligen) eller mätarställning (återkommande var N km). Notis skickas via dina notifieringsmål, som persistent notification och som händelsen `volvo_plus_reminder_due`. Tjänster: `add_reminder`, `complete_reminder`, `remove_reminder`. Sensor: *Nästa påminnelse*.
+- **Smart laddning:** Volvos API kan inte styra laddningen. Välj en elprissensor (Nordpool/Tibber, med `raw_today`/`raw_tomorrow` eller `today`/`tomorrow`) och en klartid, så blir binärsensorn *Smart laddning: ladda nu* **på** under de billigaste timmarna som krävs för att nå laddmålet (batterikapacitet och laddeffekt ger laddtiden). Använd den som trigger för din laddbox eller smartplugg. Visar även beräknad besparing.
+- **Widget:** HA:s mobilwidgets kan inte visa egna kort. Använd det kompakta kortet på en dashboard, eller notiser och widgets på entiteter (batteri, lås, räckvidd) i appen.
+
+### Exempelautomationer
+
+```yaml
+# Värm bilen före första kalendermötet utanför huset (calendar-entitet med plats)
+- alias: Värm bilen före morgonmöte
+  trigger:
+    - platform: calendar
+      event: start
+      offset: "-0:45:0"
+      entity_id: calendar.jobb
+  action:
+    - service: volvo_plus.schedule_action
+      data: { action: climatization-start, in_minutes: 1, auto_lead: false }
+
+# Lås när du kommer hem och bilen står olåst
+- alias: Lås bilen när jag kommer hem
+  trigger: { platform: zone, entity_id: person.micke, zone: zone.home, event: enter }
+  condition: { condition: state, entity_id: lock.volvo_lock, state: unlocked }
+  action:
+    - service: lock.lock
+      target: { entity_id: lock.volvo_lock }
+
+# Varna för öppet fönster när det ska regna
+- alias: Fönster öppet och regn
+  trigger: { platform: state, entity_id: binary_sensor.volvo_any_window_open, to: "on" }
+  condition: { condition: state, entity_id: weather.hem, state: [rainy, pouring] }
+  action:
+    - service: notify.mobile_app_telefon
+      data: { message: "Bilens fönster är öppna och det regnar!" }
+
+# Ladda när billigast (styr din egen laddbox)
+- alias: Smart laddning
+  trigger: { platform: state, entity_id: binary_sensor.volvo_smart_charge_now }
+  action:
+    - service: "switch.turn_{{ trigger.to_state.state }}"
+      target: { entity_id: switch.laddbox }
+
+# Röststyrning (Assistant/Alexa exponerar knappen): "Starta värmaren"
+# Exponera button.volvo_climatization_start för din röstassistent.
+```
+
 ## Förberedelser hos Volvo (en gång)
 
 1. Skapa ett konto på [developer.volvocars.com](https://developer.volvocars.com/) och gå till **API applications**.

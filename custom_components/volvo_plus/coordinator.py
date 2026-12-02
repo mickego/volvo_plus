@@ -73,6 +73,8 @@ class VolvoRuntimeData:
     context: VolvoContext
     unsub: list[Callable[[], None]] = field(default_factory=list)
     scheduler: Any = None  # VolvoScheduler, set during setup
+    journal: Any = None  # VolvoJournal
+    reminders: Any = None  # VolvoReminders
 
     @property
     def interval_coordinators(self) -> tuple["VolvoBaseCoordinator", ...]:

@@ -76,7 +76,14 @@
           "max_temp_climatization": "Auto värmare: starta inte om det är varmare än (°C, tomt = alltid)",
           "max_temp_engine": "Auto bilstart: starta inte om det är varmare än (°C, tomt = alltid)",
           "lead_table_climatization": "Auto värmare: förstart per temperatur (°C:minuter, t.ex. -10:40, 0:25, 10:15)",
-          "lead_table_engine": "Auto bilstart: förstart per temperatur (°C:minuter, t.ex. -10:40, 0:25, 10:15)"
+          "lead_table_engine": "Auto bilstart: förstart per temperatur (°C:minuter, t.ex. -10:40, 0:25, 10:15)",
+          "price_entity": "Elprissensor för smart laddning (Nordpool/Tibber)",
+          "charge_ready_time": "Smart laddning: klar kl (HH:MM)",
+          "charger_kw": "Laddeffekt (kW)",
+          "energy_price": "Elpris för kostnadsstatistik (per kWh)",
+          "fuel_price": "Bensinpris för kostnadsstatistik (per liter)",
+          "heater_kw": "Värmareffekt (kW, för kostnadsuppskattning)",
+          "heater_minutes": "Typisk värmartid (min)"
         },
         "data_description": {
           "active_interval": "Används för motor, statistik, batteri och bränsle när adaptiv uppdatering är på."
@@ -85,7 +92,8 @@
     },
     "error": {
       "budget_exceeded": "De här intervallen skulle använda för många av Volvos dagliga anrop. Höj ett eller flera intervall.",
-      "invalid_lead_table": "Ogiltig förstartstabell. Använd par av temperatur:minuter åtskilda med kommatecken, t.ex. -10:40, 0:25, 10:15 (1-120 minuter)."
+      "invalid_lead_table": "Ogiltig förstartstabell. Använd par av temperatur:minuter åtskilda med kommatecken, t.ex. -10:40, 0:25, 10:15 (1-120 minuter).",
+      "invalid_time": "Ogiltig tid. Använd HH:MM, t.ex. 07:00."
     }
   },
   "application_credentials": {
@@ -233,6 +241,9 @@
       },
       "next_scheduled_action": {
         "name": "Nästa schemalagda åtgärd"
+      },
+      "next_reminder": {
+        "name": "Nästa påminnelse"
       }
     },
     "binary_sensor": {
@@ -271,6 +282,9 @@
       },
       "service_due_soon": {
         "name": "Service snart"
+      },
+      "smart_charge_now": {
+        "name": "Smart laddning: ladda nu"
       },
       "any_door_open": {
         "name": "Någon dörr öppen"
@@ -445,6 +459,12 @@
     "invalid_schedule": {
       "message": "Ogiltigt schema: {message}"
     },
+    "invalid_reminder": {
+      "message": "Ogiltig påminnelse: {message}"
+    },
+    "reminder_not_found": {
+      "message": "Påminnelsen hittades inte."
+    },
     "entry_required": {
       "message": "Flera Volvo-bilar finns inlagda. Välj bil med entry eller device_id."
     },
@@ -528,6 +548,60 @@
         "job_id": {
           "name": "Jobb-ID",
           "description": "Id för den schemalagda åtgärden. Lämna tomt för att avbryta alla."
+        }
+      }
+    },
+    "add_reminder": {
+      "name": "Lägg till påminnelse",
+      "description": "Lägger till en datum- eller milbaserad påminnelse (besiktning, däckbyte, service ...).",
+      "fields": {
+        "title": {
+          "name": "Titel",
+          "description": "Vad du vill bli påmind om."
+        },
+        "due_date": {
+          "name": "Förfallodatum",
+          "description": "Använd detta eller mätarställning."
+        },
+        "due_km": {
+          "name": "Mätarställning",
+          "description": "Mätarställning (km) då det förfaller. Använd detta eller ett datum."
+        },
+        "yearly": {
+          "name": "Upprepa varje år",
+          "description": "Endast datumpåminnelser."
+        },
+        "interval_km": {
+          "name": "Upprepa var (km)",
+          "description": "Endast mätarpåminnelser, t.ex. 15000 för service."
+        },
+        "lead_days": {
+          "name": "Varna dagar före",
+          "description": "Dagar före datumet som du varnas."
+        },
+        "lead_km": {
+          "name": "Varna km före",
+          "description": "Kilometer före målet som du varnas."
+        }
+      }
+    },
+    "remove_reminder": {
+      "name": "Ta bort påminnelse",
+      "description": "Raderar en påminnelse.",
+      "fields": {
+        "reminder_id": {
+          "name": "Påminnelse-ID",
+          "description": "Visas i attributen på sensorn Nästa påminnelse."
+        }
+      }
+    },
+    "complete_reminder": {
+      "name": "Slutför påminnelse",
+      "description": "Markerar en påminnelse som klar. Återkommande flyttas till nästa datum.",
+      "fields": {
+        "reminder_id": {
+          "name": "Påminnelse-ID",
+          "description": "Visas i attributen på sensorn Nästa påminnelse."
         }
       }
     },

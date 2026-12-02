@@ -38,6 +38,15 @@ CONF_NOTIFY = "notify_targets"
 CONF_OUTDOOR = "outdoor_temp_entity"
 CONF_MAX_TEMP_HEAT = "max_temp_climatization"
 CONF_LEAD_TABLE_HEAT = "lead_table_climatization"
+CONF_PRICE_ENTITY = "price_entity"
+CONF_CHARGE_READY = "charge_ready_time"
+CONF_CHARGER_KW = "charger_kw"
+CONF_ENERGY_PRICE = "energy_price"
+CONF_FUEL_PRICE = "fuel_price"
+CONF_HEATER_KW = "heater_kw"
+CONF_HEATER_MIN = "heater_minutes"
+EVENT_TRIP = "volvo_plus_trip_finished"
+EVENT_REMINDER = "volvo_plus_reminder_due"
 CONF_LEAD_TABLE_ENGINE = "lead_table_engine"
 CONF_MAX_TEMP_ENGINE = "max_temp_engine"
 CONF_OPEN_ALERT_MIN = "open_alert_minutes"
@@ -49,7 +58,7 @@ DEFAULT_OPEN_ALERT_MIN = 20
 
 PANEL_URL_PATH = "volvo-plus"
 PANEL_STATIC_URL = "/volvo_plus_static"
-PANEL_VERSION = "0.7.2"
+PANEL_VERSION = "0.8.0"
 
 # minutes
 DEFAULT_FAST_INTERVAL = 1  # doors, lock, windows

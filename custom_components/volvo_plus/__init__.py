@@ -43,7 +43,10 @@ from .coordinator import (
 )
 from .alerts import VolvoSecurityWatcher
 from .panel import async_register_panel, async_unregister_panel
+from .journal import VolvoJournal
+from .reminders import VolvoReminders
 from .scheduler import VolvoScheduler
+from .websocket import async_setup_websocket
 from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,6 +60,7 @@ COUNTER_SAVE_INTERVAL = timedelta(minutes=5)
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the integration (services only)."""
     async_setup_services(hass)
+    async_setup_websocket(hass)
     return True
 
 
@@ -132,10 +136,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: VolvoConfigEntry) -> boo
     await scheduler.async_load()
     entry.async_on_unload(scheduler.async_unload)
 
+    journal = VolvoJournal(hass, entry)
+    runtime.journal = journal
+    await journal.async_load()
+    reminders = VolvoReminders(hass, entry)
+    runtime.reminders = reminders
+    await reminders.async_load()
+
     watcher = VolvoSecurityWatcher(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     watcher.async_start()
     entry.async_on_unload(watcher.async_stop)
+    journal.async_start()
+    entry.async_on_unload(journal.async_stop)
+    reminders.async_start()
+    entry.async_on_unload(reminders.async_stop)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     await async_register_panel(hass)

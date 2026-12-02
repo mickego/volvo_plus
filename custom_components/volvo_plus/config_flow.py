@@ -38,7 +38,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .api import DAILY_REQUEST_LIMIT, Vehicle, VolvoApi, VolvoApiError
-from .schedule_logic import DEFAULT_LEAD_TABLE_TEXT, ScheduleError, parse_lead_table
+from .schedule_logic import DEFAULT_LEAD_TABLE_TEXT, ScheduleError, parse_hhmm, parse_lead_table
 from .const import (
     BUDGET_LIMIT,
     CONF_ACTIVE_INTERVAL,
@@ -49,6 +49,13 @@ from .const import (
     CONF_SERVICE_WARN_KM,
     CONF_NOTIFY,
     CONF_LEAD_TABLE_ENGINE,
+    CONF_CHARGE_READY,
+    CONF_CHARGER_KW,
+    CONF_ENERGY_PRICE,
+    CONF_FUEL_PRICE,
+    CONF_HEATER_KW,
+    CONF_HEATER_MIN,
+    CONF_PRICE_ENTITY,
     CONF_LEAD_TABLE_HEAT,
     CONF_MAX_TEMP_ENGINE,
     CONF_MAX_TEMP_HEAT,
@@ -293,6 +300,9 @@ class VolvoPlusFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 self._vehicles.append(vehicle)
 
 
+_FLOAT_KEYS = (CONF_CHARGER_KW, CONF_ENERGY_PRICE, CONF_FUEL_PRICE, CONF_HEATER_KW)
+
+
 class VolvoPlusOptionsFlow(OptionsFlow):
     """Polling options, with a live estimate against Volvo's daily limit."""
 
@@ -315,6 +325,9 @@ class VolvoPlusOptionsFlow(OptionsFlow):
             CONF_OUTDOOR: "",
             CONF_LEAD_TABLE_HEAT: DEFAULT_LEAD_TABLE_TEXT,
             CONF_LEAD_TABLE_ENGINE: DEFAULT_LEAD_TABLE_TEXT,
+            CONF_PRICE_ENTITY: "",
+            CONF_CHARGE_READY: "07:00",
+            CONF_CHARGER_KW: 7.4,
             **self.config_entry.options,
         }
 
@@ -324,11 +337,18 @@ class VolvoPlusOptionsFlow(OptionsFlow):
                     bool(v)
                     if key == CONF_ADAPTIVE
                     else str(v).strip()
-                    if key in (CONF_NOTIFY, CONF_OUTDOOR, CONF_LEAD_TABLE_HEAT, CONF_LEAD_TABLE_ENGINE)
+                    if key in (CONF_NOTIFY, CONF_OUTDOOR, CONF_PRICE_ENTITY, CONF_CHARGE_READY, CONF_LEAD_TABLE_HEAT, CONF_LEAD_TABLE_ENGINE)
+                    else float(v)
+                    if key in _FLOAT_KEYS
                     else int(v)
                 )
                 for key, v in user_input.items()
             }
+            if values.get(CONF_CHARGE_READY):
+                try:
+                    parse_hhmm(values[CONF_CHARGE_READY])
+                except ScheduleError:
+                    errors["base"] = "invalid_time"
             for table_key in (CONF_LEAD_TABLE_HEAT, CONF_LEAD_TABLE_ENGINE):
                 try:
                     parse_lead_table(values.get(table_key) or DEFAULT_LEAD_TABLE_TEXT)
@@ -380,6 +400,13 @@ class VolvoPlusOptionsFlow(OptionsFlow):
                 )
             }
 
+        def number_opt(key: str, low: int, high: int, unit: str) -> dict[Any, Any]:
+            return {
+                vol.Optional(key, description={"suggested_value": current.get(key)}): NumberSelector(
+                    NumberSelectorConfig(min=low, max=high, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement=unit)
+                )
+            }
+
         def max_temp(key: str) -> dict[Any, Any]:
             return {
                 vol.Optional(
@@ -392,6 +419,13 @@ class VolvoPlusOptionsFlow(OptionsFlow):
                         mode=NumberSelectorMode.BOX,
                         unit_of_measurement="°C",
                     )
+                )
+            }
+
+        def decimal(key: str, high: float) -> dict[Any, Any]:
+            return {
+                vol.Optional(key, description={"suggested_value": current.get(key)}): NumberSelector(
+                    NumberSelectorConfig(min=0, max=high, step=0.01, mode=NumberSelectorMode.BOX)
                 )
             }
 
@@ -416,6 +450,19 @@ class VolvoPlusOptionsFlow(OptionsFlow):
                     CONF_OUTDOOR,
                     description={"suggested_value": str(current[CONF_OUTDOOR]) or None},
                 ): EntitySelector(EntitySelectorConfig(domain=["sensor", "weather"])),
+                vol.Optional(
+                    CONF_PRICE_ENTITY,
+                    description={"suggested_value": str(current[CONF_PRICE_ENTITY]) or None},
+                ): EntitySelector(EntitySelectorConfig(domain=["sensor"])),
+                vol.Optional(
+                    CONF_CHARGE_READY,
+                    description={"suggested_value": str(current[CONF_CHARGE_READY])},
+                ): TextSelector(),
+                **decimal(CONF_CHARGER_KW, 50),
+                **decimal(CONF_ENERGY_PRICE, 100),
+                **decimal(CONF_FUEL_PRICE, 100),
+                **decimal(CONF_HEATER_KW, 20),
+                **number_opt(CONF_HEATER_MIN, 1, 120, "min"),
                 **max_temp(CONF_MAX_TEMP_HEAT),
                 **max_temp(CONF_MAX_TEMP_ENGINE),
                 vol.Optional(

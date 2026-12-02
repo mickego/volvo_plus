@@ -91,3 +91,65 @@ cancel_schedule:
       required: false
       selector:
         text:
+
+add_reminder:
+  fields:
+    title:
+      required: true
+      example: "Besiktning"
+      selector:
+        text:
+    due_date:
+      example: "2027-03-31"
+      selector:
+        date:
+    due_km:
+      example: 30000
+      selector:
+        number:
+          min: 1
+          max: 1000000
+          mode: box
+          unit_of_measurement: km
+    yearly:
+      default: false
+      selector:
+        boolean:
+    interval_km:
+      example: 15000
+      selector:
+        number:
+          min: 1
+          max: 200000
+          mode: box
+          unit_of_measurement: km
+    lead_days:
+      default: 14
+      selector:
+        number:
+          min: 0
+          max: 365
+          mode: box
+          unit_of_measurement: d
+    lead_km:
+      default: 500
+      selector:
+        number:
+          min: 0
+          max: 20000
+          mode: box
+          unit_of_measurement: km
+
+remove_reminder:
+  fields:
+    reminder_id:
+      required: true
+      selector:
+        text:
+
+complete_reminder:
+  fields:
+    reminder_id:
+      required: true
+      selector:
+        text:

@@ -282,7 +282,7 @@ class VolvoPlusBase extends HTMLElement {
     }
     const devs = Object.keys(this._byDev || {});
     if (!devs.length) {
-      if (!this._built) this.shadowRoot.innerHTML = `<style>${CSS}</style><div class="bg"><div class="card" style="max-width:600px;margin:60px auto">${(this.t || T.en).noEntities}</div></div>`;
+      if (!this._built) this.shadowRoot.innerHTML = `<style>${CSS}${CSS2}</style><div class="bg"><div class="card" style="max-width:600px;margin:60px auto">${(this.t || T.en).noEntities}</div></div>`;
       return false;
     }
     if (!this._device || !devs.includes(this._device)) { this._device = this._cfg?.device_id && devs.includes(this._cfg.device_id) ? this._cfg.device_id : devs[0]; this._built = false; }
@@ -310,7 +310,7 @@ class VolvoPlusBase extends HTMLElement {
 
   /* ---------- UI build (once) ---------- */
   _wanted() {
-    if (!this._cardMode) return ["hero", "strip", "controls", "schedule", "jobs", "grid", "history", "alldata"];
+    if (!this._cardMode) return ["hero", "strip", "controls", "schedule", "jobs", "grid", "history", "more", "alldata"];
     const c = this._cfg || {};
     const list = c.sections || (c.section ? [c.section] : ["hero", "strip"]);
     const alias = { scheduler: ["schedule", "jobs"], overview: ["pills", "hero", "strip"], vehicle: ["status"] };
@@ -321,7 +321,7 @@ class VolvoPlusBase extends HTMLElement {
     this._built = true; this._builtLang = this.lang;
     const t = this.t, root = this.shadowRoot, cardMode = this._cardMode;
     this._refs = {}; this._rows = {}; this._tiles = {}; this._hintFns = [];
-    root.innerHTML = `<style>${CSS}</style>`;
+    root.innerHTML = `<style>${CSS}${CSS2}</style>`;
     const bg = el("div", { class: cardMode ? "cm" + (this._cfg?.compact ? " compact" : "") : "bg" });
     if (this._cfg?.accent) bg.style.setProperty("--accent", this._cfg.accent);
     root.append(bg);
@@ -360,6 +360,7 @@ class VolvoPlusBase extends HTMLElement {
         return el("section", { class: "card simple" }, el("div", {}, r.sImg, r.sBat, el("div", { class: "s-meta" }, r.sLock, r.sRange)), tiles);
       },
       history: () => this._historyCard(),
+      ...this._extraBuilders(),
       status: () => this._carStatusCard(),
       battery: () => this._kvCard("mdi:battery-charging", t.battery, "battery"),
       range: () => this._kvCard("mdi:gas-station", t.range, "range"),
@@ -759,7 +760,7 @@ class VolvoPlusBase extends HTMLElement {
         else span.textContent = key === "api_requests" ? `${this.fmt(key)} / 10000` : this.fmt(key);
       }
 
-    this._updateCar(); this._updateService(); this._updateTyres(); this._updateWarnings(); this._updateLocation(); this._updateJobs(); this._updateSimple(); this._maybeHistory(); this._hintFns?.forEach((f) => f()); this._updateAll();
+    this._updateCar(); this._updateService(); this._updateTyres(); this._updateWarnings(); this._updateLocation(); this._updateJobs(); this._updateSimple(); this._maybeHistory(); this._hintFns?.forEach((f) => f()); this._updateExtra(); this._updateAll();
   }
 
   _updateCar() {
@@ -910,6 +911,235 @@ class VolvoPlusBase extends HTMLElement {
   }
 }
 
+/* ===== v0.8: trips, statistics, map, reminders, smart charging, widget ===== */
+Object.assign(T.sv, {
+  trips: "Resejournal", stats: "Statistik", parkMap: "Karta & parkeringar", reminders: "Påminnelser", smartCharge: "Smart laddning", widget: "Widget",
+  noTrips: "Inga resor registrerade än – de dyker upp när bilen har körts", inTrip: "Pågående resa", more: "Visa fler", less: "Visa färre",
+  perMil: "kr/mil", kmShort: "km", minShort: "min", month: "Månad", tripsN: "Resor", cons: "Förbr.", cost: "Kostnad", heaterRuns: "Värmarstarter", heaterEst: "Värmare (uppskattad)",
+  statsHint: "Förbrukning och kostnad räknas från batteri-/tanknivå mellan avläsningar. Värmarkostnad är en uppskattning (effekt × tid × antal starter). Ange elpris, bensinpris och värmareffekt i integrationens inställningar.",
+  noPrice: "Ange elpris/bensinpris i inställningarna för att se kostnader", parkings: "Senaste parkeringar", now: "Nu", noMapData: "Ingen platshistorik än",
+  remNone: "Inga påminnelser – lägg till besiktning, däckbyte eller service nedan", remAdd: "Lägg till", remTitle: "Titel", remDate: "Datum", remKm: "Mätarställning (km)", remYearly: "Varje år", remEveryKm: "Upprepa var (km)",
+  remDone: "Klar", remDelete: "Ta bort", daysLeft: "dagar kvar", daysOver: "dagar försenad", kmLeft: "km kvar", kmOver: "km försenad", presets: "Snabbval",
+  pInspection: "Besiktning", pTyresSummer: "Sommardäck på", pTyresWinter: "Vinterdäck på", pOil: "Service", pBrakes: "Bromsar", remInvalid: "Fyll i titel och datum eller km",
+  chNoPrice: "Välj en elprissensor (Nordpool/Tibber) i inställningarna för att få laddningsplan", chOn: "Ladda nu", chWait: "Vänta – billigare timmar senare", chIdle: "Inget behov av laddning",
+  chNeed: "Laddtid som behövs", chReady: "Klar senast", chAvg: "Snittpris plan", chAvgNow: "Snittpris direkt", chSave: "Beräknad besparing", chSlots: "Planerade timmar", chNotConn: "Bilen är inte ansluten",
+  chAdvice: "Volvos API kan inte styra laddningen – använd sensorn som trigger för din laddbox/smartplugg.", chNoData: "Inga priser hittades", chLack: "Priserna täcker inte hela tiden fram till klartid",
+});
+Object.assign(T.en, {
+  trips: "Trip journal", stats: "Statistics", parkMap: "Map & parking spots", reminders: "Reminders", smartCharge: "Smart charging", widget: "Widget",
+  noTrips: "No trips recorded yet – they appear once the car has been driven", inTrip: "Trip in progress", more: "Show more", less: "Show less",
+  perMil: "per 10 km", kmShort: "km", minShort: "min", month: "Month", tripsN: "Trips", cons: "Cons.", cost: "Cost", heaterRuns: "Heater starts", heaterEst: "Heater (estimate)",
+  statsHint: "Consumption and cost are derived from battery/tank level between readings. Heater cost is an estimate (power × time × starts). Set electricity price, fuel price and heater power in the integration options.",
+  noPrice: "Set electricity/fuel price in the options to see costs", parkings: "Latest parking spots", now: "Now", noMapData: "No location history yet",
+  remNone: "No reminders – add inspection, tyre change or service below", remAdd: "Add", remTitle: "Title", remDate: "Date", remKm: "Odometer (km)", remYearly: "Every year", remEveryKm: "Repeat every (km)",
+  remDone: "Done", remDelete: "Delete", daysLeft: "days left", daysOver: "days overdue", kmLeft: "km left", kmOver: "km overdue", presets: "Quick add",
+  pInspection: "Inspection", pTyresSummer: "Summer tyres on", pTyresWinter: "Winter tyres on", pOil: "Service", pBrakes: "Brakes", remInvalid: "Enter a title and a date or km",
+  chNoPrice: "Pick a price sensor (Nordpool/Tibber) in the options to get a charging plan", chOn: "Charge now", chWait: "Wait – cheaper hours later", chIdle: "No charging needed",
+  chNeed: "Charging time needed", chReady: "Ready by", chAvg: "Plan avg. price", chAvgNow: "Avg. price if now", chSave: "Estimated saving", chSlots: "Planned hours", chNotConn: "Car is not plugged in",
+  chAdvice: "Volvo's API cannot control charging – use this sensor as a trigger for your wallbox/smart plug.", chNoData: "No prices found", chLack: "Prices do not cover the time until ready",
+});
+
+const CSS2 = `
+.trip{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.07);font-size:14px}
+.trip:last-child{border:0}.trip b{font-variant-numeric:tabular-nums}.trip small{color:#a9b8d2;grid-column:1/-1}
+.mini{width:100%;border-collapse:collapse;font-size:13px}.mini th{color:#a9b8d2;font-weight:600;text-align:right;padding:6px 4px}.mini td{padding:7px 4px;text-align:right;border-top:1px solid rgba(255,255,255,.07);font-variant-numeric:tabular-nums}
+.mini th:first-child,.mini td:first-child{text-align:left}
+.bars{display:flex;align-items:flex-end;gap:6px;height:90px;margin:4px 0 12px}.bars div{flex:1;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--accent),rgba(76,201,240,.15));min-height:3px;position:relative}
+.bars span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:10px;color:#a9b8d2}
+.pmap{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:16px;background:#0b1424}
+.pmap img.t{position:absolute;filter:invert(.92) hue-rotate(180deg) saturate(.7) brightness(.85) contrast(.95);image-rendering:auto}
+.pmap .m{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--accent);border:2px solid #fff;box-shadow:0 0 10px var(--accent)}
+.pmap .m.now{background:#2ee6a6;width:18px;height:18px;margin:-9px 0 0 -9px;box-shadow:0 0 14px #2ee6a6}
+.pmap .attr{position:absolute;right:6px;bottom:4px;font-size:10px;color:#fff;opacity:.7;background:rgba(0,0,0,.4);padding:1px 5px;border-radius:6px}
+.rem{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.07)}
+.rem b{font-size:14px}.rem small{color:#a9b8d2}.rem.soon b{color:var(--warn)}.rem.over b{color:var(--bad)}.rem .acts{display:flex;gap:6px}
+.rem .acts button,.remform button{border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;border-radius:10px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}
+.remform{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}.remform input[type=text]{flex:1 1 140px}
+.slots{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.slots span{padding:3px 9px;border-radius:999px;background:rgba(46,230,166,.16);border:1px solid rgba(46,230,166,.4);font-size:12px;font-variant-numeric:tabular-nums}
+.widget{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.widget .w-bat{font-size:34px;font-weight:800}.widget .w-bat small{font-size:15px;opacity:.7}
+.widget .tiles{margin-left:auto;display:flex;gap:8px}.widget .tile{min-height:58px;min-width:58px;padding:8px}
+`;
+
+const _fmtN = (loc, v, d = 1) => (v == null ? "—" : Number(v).toLocaleString(loc, { maximumFractionDigits: d }));
+const _hm = (loc, iso) => new Date(iso).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
+
+Object.assign(VolvoPlusBase.prototype, {
+  _extraBuilders() {
+    return {
+      trips: () => this._tripsCard(), stats: () => this._statsCard(), map: () => this._parkMapCard(),
+      reminders: () => this._remindersCard(), charge: () => this._chargeCard(), widget: () => this._widgetCard(),
+      more: () => {
+        const g = el("div", { class: "grid" });
+        for (const k of ["charge", "reminders", "trips", "stats", "map"]) { const n = this._extraBuilders()[k](); if (n) g.append(n); }
+        return g;
+      },
+    };
+  },
+
+  /* ----- journal data ----- */
+  async _loadJournal(force) {
+    const J = (this._jr ||= { data: null, at: 0, busy: false });
+    if (J.busy || (!force && Date.now() - J.at < 120000)) return;
+    J.busy = true;
+    try { J.data = await this._hass.callWS({ type: "volvo_plus/trips", device_id: this._device, limit: 200 }); J.at = Date.now(); }
+    catch (e) { J.data = J.data || { trips: [], months: [] }; J.at = Date.now(); }
+    J.busy = false;
+    this._drawJournal();
+  },
+  _tripsCard() {
+    this._refs.tripList = el("div"); this._refs.tripMore = el("button", { class: "chip", style: "margin-top:10px", onclick: () => { this._tripAll = !this._tripAll; this._drawJournal(); } });
+    this._refs.tripHead = el("div", { class: "row", style: "margin-bottom:6px" });
+    return this._card("mdi:road-variant", this.t.trips, this._refs.tripHead, this._refs.tripList, this._refs.tripMore);
+  },
+  _statsCard() {
+    this._refs.statBars = el("div", { class: "bars" }); this._refs.statTbl = el("div", { style: "overflow-x:auto;margin-top:22px" }); this._refs.statHint = el("div", { class: "empty", style: "margin-top:10px" });
+    return this._card("mdi:chart-bar", this.t.stats, this._refs.statBars, this._refs.statTbl, this._refs.statHint);
+  },
+  _parkMapCard() {
+    this._refs.pmap = el("div"); this._refs.pmapList = el("div", { class: "kv", style: "margin-top:10px" });
+    return this._card("mdi:map-marker-radius", this.t.parkMap, this._refs.pmap, this._refs.pmapList);
+  },
+  _drawJournal() {
+    const J = this._jr?.data, t = this.t, L = this._loc; if (!J) return;
+    if (this._refs.tripList) {
+      this._refs.tripHead.replaceChildren(...(J.in_trip ? [el("span", { class: "pill warn" }, el("i"), t.inTrip)] : []));
+      const price = (tr) => {
+        const e = parseFloat(J.energy_price), f = parseFloat(J.fuel_price);
+        const c = (tr.kwh != null && Number.isFinite(e) ? tr.kwh * e : 0) + (tr.litres != null && Number.isFinite(f) ? tr.litres * f : 0);
+        return c > 0 ? c : null;
+      };
+      const list = this._tripAll ? J.trips : J.trips.slice(0, 8);
+      this._refs.tripList.replaceChildren(...(list.length ? list.map((tr) => {
+        const cons = tr.kwh_per_100 != null ? `${_fmtN(L, tr.kwh_per_100)} kWh/100` : tr.l_per_100 != null ? `${_fmtN(L, tr.l_per_100)} l/100` : "";
+        const c = price(tr);
+        return el("div", { class: "trip" },
+          el("b", {}, `${_fmtN(L, tr.distance_km)} ${t.kmShort}`), el("span", {}, [cons, c != null ? `${_fmtN(L, c / tr.distance_km * 10, 1)} ${t.perMil}` : ""].filter(Boolean).join(" · ")),
+          el("small", {}, `${new Date(tr.start).toLocaleDateString(L, { weekday: "short", day: "numeric", month: "short" })} ${_hm(L, tr.start)}–${_hm(L, tr.end)} · ${tr.duration_min} ${t.minShort} · ${tr.avg_speed} km/h`));
+      }) : [el("div", { class: "empty" }, t.noTrips)]));
+      this._refs.tripMore.style.display = J.trips.length > 8 ? "" : "none";
+      this._refs.tripMore.textContent = this._tripAll ? t.less : t.more;
+    }
+    if (this._refs.statBars) {
+      const months = J.months.slice(0, 6).reverse(), max = Math.max(1, ...months.map((m) => m.km));
+      this._refs.statBars.replaceChildren(...months.map((m) => { const d = el("div", { title: `${m.month}: ${_fmtN(L, m.km, 0)} km`, style: `height:${Math.max(4, m.km / max * 100)}%` }); d.append(el("span", {}, m.month.slice(2))); return d; }));
+      const hasCost = months.some((m) => m.cost != null);
+      const rows = J.months.slice(0, 12).map((m) => el("tr", {}, el("td", {}, m.month), el("td", {}, m.trips), el("td", {}, _fmtN(L, m.km, 0)),
+        el("td", {}, [m.kwh_per_100 != null ? `${_fmtN(L, m.kwh_per_100)} kWh` : "", m.l_per_100 != null ? `${_fmtN(L, m.l_per_100)} l` : ""].filter(Boolean).join(" / ") || "—"),
+        el("td", {}, m.cost != null ? _fmtN(L, m.cost, 0) : "—"), el("td", {}, `${m.heater_runs}${m.heater_cost != null ? ` · ${_fmtN(L, m.heater_cost, 1)}` : ""}`)));
+      this._refs.statTbl.replaceChildren(el("table", { class: "mini" }, el("thead", {}, el("tr", {}, el("th", {}, t.month), el("th", {}, t.tripsN), el("th", {}, "km"), el("th", {}, `${t.cons}/100`), el("th", {}, t.cost), el("th", {}, t.heaterEst))), el("tbody", {}, ...rows)));
+      this._refs.statHint.textContent = hasCost || J.energy_price || J.fuel_price ? t.statsHint : `${t.noPrice}. ${t.statsHint}`;
+      if (!J.months.length) { this._refs.statTbl.replaceChildren(el("div", { class: "empty" }, t.noTrips)); }
+    }
+    if (this._refs.pmap) this._drawParkMap(J);
+  },
+
+  /* ----- OSM tile map of parking spots (percent-positioned, no deps) ----- */
+  _drawParkMap(J) {
+    const t = this.t, L = this._loc, pts = [];
+    for (const tr of J.trips.slice(0, 30)) if (tr.end_loc) pts.push({ la: tr.end_loc[0], lo: tr.end_loc[1], at: tr.end });
+    const cur = this.st("location"); const now = cur?.attributes?.latitude ? { la: cur.attributes.latitude, lo: cur.attributes.longitude, now: true } : null;
+    if (now) pts.unshift(now);
+    if (!pts.length) { this._refs.pmap.replaceChildren(el("div", { class: "empty" }, t.noMapData)); this._refs.pmapList.replaceChildren(); return; }
+    const W = 768, H = 432, px = (la, lo, z) => { const s = 256 * 2 ** z, r = (la * Math.PI) / 180; return [((lo + 180) / 360) * s, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * s]; };
+    const lats = pts.map((p) => p.la), lons = pts.map((p) => p.lo);
+    let z = 16; for (; z > 2; z--) { const a = px(Math.max(...lats), Math.min(...lons), z), b = px(Math.min(...lats), Math.max(...lons), z); if (b[0] - a[0] < W * 0.78 && b[1] - a[1] < H * 0.78) break; }
+    const cx = px((Math.max(...lats) + Math.min(...lats)) / 2, (Math.max(...lons) + Math.min(...lons)) / 2, z), ox = cx[0] - W / 2, oy = cx[1] - H / 2, n = 2 ** z;
+    const map = el("div", { class: "pmap" });
+    for (let tx = Math.floor(ox / 256); tx <= Math.floor((ox + W) / 256); tx++) for (let ty = Math.floor(oy / 256); ty <= Math.floor((oy + H) / 256); ty++) {
+      if (ty < 0 || ty >= n) continue;
+      map.append(el("img", { class: "t", alt: "", loading: "lazy", referrerpolicy: "no-referrer", src: `https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png`,
+        style: `left:${(tx * 256 - ox) / W * 100}%;top:${(ty * 256 - oy) / H * 100}%;width:${256 / W * 100}%;height:${256 / H * 100}%` }));
+    }
+    for (const p of [...pts].reverse()) { const [x, y] = px(p.la, p.lo, z); map.append(el("div", { class: "m" + (p.now ? " now" : ""), title: p.at ? new Date(p.at).toLocaleString(L) : t.now, style: `left:${(x - ox) / W * 100}%;top:${(y - oy) / H * 100}%` })); }
+    map.append(el("div", { class: "attr" }, "© OpenStreetMap"));
+    this._refs.pmap.replaceChildren(map);
+    this._refs.pmapList.replaceChildren(el("div", { class: "r" }, el("b", {}, t.parkings), el("span")), ...pts.filter((p) => !p.now).slice(0, 6).map((p) =>
+      el("div", { class: "r" }, el("a", { href: `https://www.google.com/maps?q=${p.la},${p.lo}`, target: "_blank", rel: "noopener", style: "color:var(--accent)" }, `${p.la.toFixed(4)}, ${p.lo.toFixed(4)}`), el("span", {}, new Date(p.at).toLocaleString(L, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })))));
+  },
+
+  /* ----- reminders ----- */
+  _remindersCard() {
+    const t = this.t, F = (this._remForm ||= { kind: "date" });
+    this._refs.remList = el("div");
+    const title = el("input", { type: "text", placeholder: t.remTitle });
+    const kind = el("select", { onchange: () => { F.kind = kind.value; sync(); } }, el("option", { value: "date" }, t.remDate), el("option", { value: "km" }, t.remKm));
+    const date = el("input", { type: "date" }), km = el("input", { type: "number", min: "1", placeholder: "km", style: "width:110px;display:none" });
+    const yearly = el("input", { type: "checkbox" }), yl = el("label", { class: "row", style: "gap:4px" }, yearly, t.remYearly);
+    const every = el("input", { type: "number", min: "1", placeholder: t.remEveryKm, style: "width:140px;display:none" });
+    const sync = () => { const d = kind.value === "date"; date.style.display = yl.style.display = d ? "" : "none"; km.style.display = every.style.display = d ? "none" : ""; };
+    const add = el("button", { onclick: async () => {
+      const data = { device_id: this._device, title: title.value.trim() };
+      if (kind.value === "date") { if (!date.value) return this._toast(t.remInvalid, "err"); data.due_date = date.value; data.yearly = yearly.checked; }
+      else { if (!km.value) return this._toast(t.remInvalid, "err"); data.due_km = parseFloat(km.value); if (every.value) data.interval_km = parseFloat(every.value); }
+      if (!data.title) return this._toast(t.remInvalid, "err");
+      try { await this._hass.callService(DOMAIN, "add_reminder", data); title.value = ""; this._toast(t.done, "ok"); } catch (e) { this._toast(e.message || t.failed, "err"); }
+    } }, t.remAdd);
+    const today = new Date(), yr = (m, d) => { const x = new Date(today.getFullYear(), m, d); if (x < today) x.setFullYear(x.getFullYear() + 1); return x.toISOString().slice(0, 10); };
+    const presets = [[t.pInspection, "date"], [t.pTyresSummer, "date", yr(3, 15)], [t.pTyresWinter, "date", yr(9, 15)], [t.pOil, "km"], [t.pBrakes, "km"]];
+    const chips = el("div", { class: "chips", style: "margin-top:10px" }, el("span", { class: "empty" }, t.presets + ":"), ...presets.map(([name, k, d]) => el("button", { class: "chip", onclick: () => {
+      title.value = name; kind.value = F.kind = k; sync();
+      if (d) { date.value = d; yearly.checked = true; } if (k === "km") { const o = this.num("odometer"); km.value = o != null ? Math.ceil((o + 15000) / 1000) * 1000 : ""; every.value = 15000; }
+    } }, name)));
+    sync();
+    return this._card("mdi:bell-ring", t.reminders, this._refs.remList, chips, el("div", { class: "remform" }, title, kind, date, yl, km, every, add));
+  },
+  _updateReminders() {
+    if (!this._refs.remList) return;
+    const t = this.t, rows = this.st("next_reminder")?.attributes?.reminders || [], sig = JSON.stringify(rows) + this.lang;
+    if (sig === this._remSig) return; this._remSig = sig;
+    this._refs.remList.replaceChildren(...(rows.length ? rows.map((r) => {
+      const left = r.kind === "date" ? r.days_left : r.km_left, over = left != null && left < 0;
+      const txt = left == null ? "—" : r.kind === "date" ? `${Math.abs(left)} ${over ? t.daysOver : t.daysLeft}` : `${_fmtN(this._loc, Math.abs(left), 0)} ${over ? t.kmOver : t.kmLeft}`;
+      const sub = r.kind === "date" ? new Date(r.due_date + "T12:00").toLocaleDateString(this._loc, { day: "numeric", month: "long", year: "numeric" }) : `${_fmtN(this._loc, r.due_km, 0)} km`;
+      const call = async (svc) => { try { await this._hass.callService(DOMAIN, svc, { device_id: this._device, reminder_id: r.id }); } catch (e) { this._toast(e.message || t.failed, "err"); } };
+      return el("div", { class: `rem${over ? " over" : r.soon ? " soon" : ""}` }, el("div", {}, el("b", {}, r.title), el("br"), el("small", {}, `${sub} · ${txt}`)),
+        el("div", { class: "acts" }, el("button", { onclick: () => call("complete_reminder") }, t.remDone), el("button", { onclick: () => call("remove_reminder") }, "✕")));
+    }) : [el("div", { class: "empty" }, t.remNone)]));
+  },
+
+  /* ----- smart charging ----- */
+  _chargeCard() {
+    this._refs.chBody = el("div"); return this._card("mdi:ev-station", this.t.smartCharge, this._refs.chBody);
+  },
+  _updateCharge() {
+    if (!this._refs.chBody) return;
+    const t = this.t, s = this.st("smart_charge_now"), a = s?.attributes || {};
+    if (!s) { this._refs.chBody.replaceChildren(el("div", { class: "empty" }, t.chNoPrice)); return; }
+    if (a.status === "no_price_entity") { this._refs.chBody.replaceChildren(el("div", { class: "empty" }, t.chNoPrice)); return; }
+    const L = this._loc, on = s.state === "on", need = a.hours_needed || 0;
+    const pill = on ? ["ok", t.chOn] : !need ? ["info", t.chIdle] : a.connected === false ? ["warn", t.chNotConn] : ["info", t.chWait];
+    const kv = (k, v) => el("div", { class: "r" }, el("span", {}, k), el("span", {}, v));
+    const rows = [];
+    if (need) rows.push(kv(t.chNeed, `${_fmtN(L, need)} h`), kv(t.chReady, a.ready_by ? new Date(a.ready_by).toLocaleString(L, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "—"));
+    if (a.average_price != null) rows.push(kv(t.chAvg, _fmtN(L, a.average_price, 2)), kv(t.chAvgNow, _fmtN(L, a.average_price_if_now, 2)));
+    if (a.estimated_saving != null) rows.push(kv(t.chSave, _fmtN(L, a.estimated_saving, 2)));
+    const slots = (a.planned_slots || []).map((x) => el("span", {}, _hm(L, x)));
+    this._refs.chBody.replaceChildren(el("div", { class: `pill ${pill[0]}` }, el("i"), pill[1]), el("div", { style: "height:10px" }), el("div", { class: "kv" }, ...rows),
+      ...(slots.length ? [el("div", { class: "empty", style: "margin-top:10px" }, t.chSlots), el("div", { class: "slots" }, ...slots)] : []),
+      ...(a.status === "not_enough_prices" ? [el("div", { class: "empty", style: "margin-top:8px" }, t.chLack)] : []),
+      el("div", { class: "empty", style: "margin-top:12px" }, t.chAdvice));
+  },
+
+  /* ----- phone/dashboard widget ----- */
+  _widgetCard() {
+    const r = this._refs; r.wBat = el("div", { class: "w-bat" }); r.wSub = el("div", { class: "empty" });
+    const tiles = el("div", { class: "tiles" });
+    for (const id of ["lock", "unlock", "heat_on", "flash"]) { const x = this._mkTile(id); if (x) tiles.append(x); }
+    return el("section", { class: "card widget" }, el("div", {}, r.wBat, r.wSub), tiles);
+  },
+  _updateWidget() {
+    if (!this._refs.wBat) return;
+    const t = this.t, bat = this.num("battery_charge_level"), fuel = this.num("fuel_amount"), rng = this.num("distance_to_empty_battery") ?? this.num("distance_to_empty_tank") ?? this.num("electric_range");
+    this._refs.wBat.innerHTML = bat != null ? `${Math.round(bat)}<small>%</small>` : fuel != null ? `${Math.round(fuel)}<small>L</small>` : "—";
+    const lock = this.val("lock");
+    this._refs.wSub.textContent = [rng != null ? `${Math.round(rng)} km` : "", lock ? (lock === "locked" ? t.locked : t.unlocked) : ""].filter(Boolean).join(" · ");
+  },
+  _updateExtra() {
+    this._loadJournal(); this._updateReminders(); this._updateCharge(); this._updateWidget();
+    const odo = this.num("odometer"); if (this._jr && odo !== this._lastOdo) { if (this._lastOdo != null) this._loadJournal(true); this._lastOdo = odo; } else if (!this._jr) this._lastOdo = odo;
+  },
+});
+
 class VolvoPlusPanel extends VolvoPlusBase {}
 
 class VolvoPlusCard extends VolvoPlusBase {
@@ -920,7 +1150,7 @@ class VolvoPlusCard extends VolvoPlusBase {
   }
   getCardSize() {
     const sizes = { hero: 5, strip: 2, controls: 3, schedule: 5, heater: 3, car_start: 3, jobs: 2, status: 7, battery: 5, range: 3, driving: 4,
-      service: 4, tyres: 3, warnings: 2, location: 5, connection: 3, alldata: 2, pills: 1, history: 6, simple: 6 };
+      service: 4, tyres: 3, warnings: 2, location: 5, connection: 3, alldata: 2, pills: 1, history: 6, simple: 6, trips: 6, stats: 6, map: 6, reminders: 5, charge: 5, widget: 2 };
     return this._wanted().reduce((a, k) => a + (sizes[k] || 3), 0);
   }
 }
@@ -932,6 +1162,8 @@ const CARD_TYPES = {
   driving: ["Driving & statistics", ["driving"]], service: ["Service", ["service"]], tyres: ["Tyres", ["tyres"]],
   warnings: ["Warnings", ["warnings"]], location: ["Location", ["location"]], connection: ["Connection", ["connection"]],
   history: ["History charts", ["history"]], simple: ["Simple (tablet / TV)", ["simple"]],
+  trips: ["Trip journal", ["trips"]], stats: ["Statistics", ["stats"]], map: ["Parking map", ["map"]], reminders: ["Reminders", ["reminders"]],
+  charge: ["Smart charging", ["charge"]], widget: ["Compact widget", ["widget"]],
   "all-data": ["All data", ["alldata"]],
 };
 

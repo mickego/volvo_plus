@@ -358,6 +358,7 @@ async def async_setup_entry(
 
     entities["api_requests"] = VolvoRequestsSensor(entry)
     entities["next_scheduled_action"] = VolvoNextScheduleSensor(entry)
+    entities["next_reminder"] = VolvoNextReminderSensor(entry)
     async_add_entities(entities.values())
 
 
@@ -470,3 +471,32 @@ class VolvoNextScheduleSensor(VolvoBaseEntity, SensorEntity):
             "max_temp_climatization": self.entry.options.get(CONF_MAX_TEMP_HEAT),
             "max_temp_engine": self.entry.options.get(CONF_MAX_TEMP_ENGINE),
         }
+
+
+class VolvoNextReminderSensor(VolvoBaseEntity, SensorEntity):
+    """The most urgent reminder (service, inspection, tyres ...); all of them as attributes."""
+
+    def __init__(self, entry: VolvoConfigEntry) -> None:
+        """Initialize."""
+        super().__init__(entry, VolvoSensorDescription(key="next_reminder"))
+
+    async def async_added_to_hass(self) -> None:
+        """Update when reminders or the odometer change."""
+        from .reminders import reminders_signal  # noqa: PLC0415
+
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, reminders_signal(self.entry.entry_id), self.async_write_ha_state)
+        )
+        self.async_on_remove(self.entry.runtime_data.slow_coordinator.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> str | None:
+        """Title of the most urgent reminder."""
+        rows = self.entry.runtime_data.reminders.status_list()
+        return rows[0]["title"] if rows else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """All reminders with days/km left."""
+        rows = self.entry.runtime_data.reminders.status_list()
+        return {"reminders": rows, "due_count": sum(1 for r in rows if r["soon"])}
